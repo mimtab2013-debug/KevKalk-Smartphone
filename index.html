@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>KevKalk Mobile PRO V2</title>
+
+<style>
+body{margin:0;font-family:Arial;background:#f2f2f2;}
+.container{padding:15px;}
+input,button{width:100%;padding:10px;margin-bottom:10px;font-size:16px;}
+button{background:#0077cc;color:white;border:none;}
+canvas{width:100%;background:white;border:1px solid #ccc;}
+#material{background:white;padding:10px;margin-top:10px;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h3>Foto Upload</h3>
+<input type="file" id="foto" accept="image/*">
+<label>Hausbreite im Foto (m)</label>
+<input type="number" id="refBreite" value="10">
+
+<h3>Abstände</h3>
+<label>Abstand Neubau (m)</label>
+<input type="number" id="abstandNeu" value="0.35">
+
+<label>Abstand Fertig (m)</label>
+<input type="number" id="abstandFertig" value="0.30">
+
+<h3>Gerüst</h3>
+<label>Fassadenbreite (m)</label>
+<input type="number" id="breite" value="10">
+
+<label>Gerüsthöhe (m)</label>
+<input type="number" id="hoehe" value="6">
+
+<button onclick="zeichne()">Gerüst berechnen</button>
+<button onclick="downloadBild()">Screenshot speichern</button>
+
+<canvas id="canvas" height="500"></canvas>
+
+<div id="material"></div>
+
+</div>
+
+<script>
+
+let canvas=document.getElementById("canvas");
+let ctx=canvas.getContext("2d");
+let img=new Image();
+
+document.getElementById("foto").addEventListener("change",function(e){
+let reader=new FileReader();
+reader.onload=function(event){img.src=event.target.result;}
+reader.readAsDataURL(e.target.files[0]);
+});
+
+function zeichne(){
+
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+let refBreite=parseFloat(document.getElementById("refBreite").value);
+let breite=parseFloat(document.getElementById("breite").value);
+let hoehe=parseFloat(document.getElementById("hoehe").value);
+let abNeu=parseFloat(document.getElementById("abstandNeu").value);
+let abFertig=parseFloat(document.getElementById("abstandFertig").value);
+
+if(img.src){
+let ratio=img.height/img.width;
+canvas.height=canvas.width*ratio;
+ctx.drawImage(img,0,0,canvas.width,canvas.height);
+}
+
+// Raster
+ctx.strokeStyle="#ddd";
+for(let i=0;i<canvas.width;i+=50){
+ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,canvas.height);ctx.stroke();
+}
+for(let i=0;i<canvas.height;i+=50){
+ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(canvas.width,i);ctx.stroke();
+}
+
+// Maßstab
+let scale=canvas.width/refBreite;
+let feld=2.57;
+let lagen=Math.ceil(hoehe/2);
+let felder=Math.ceil(breite/feld);
+
+// Material
+let rahmen=0,belaege=0,gelaender=0,bordbretter=0,diagonalen=0,spindeln=0,stirn=0;
+let stahlbohlen=0,rohre=0,kreuzkupplungen=0,drehkupplungen=0;
+let kon20=0,kon30=0,kon70=0;
+
+ctx.strokeStyle="red";
+ctx.lineWidth=2;
+
+for(let y=0;y<lagen;y++){
+
+for(let i=0;i<felder;i++){
+
+let x=i*feld*scale;
+let yPos=canvas.height-(y*2*scale)-(2*scale);
+
+// Rahmen
+ctx.strokeRect(x,yPos,0.73*scale,2*scale);
+rahmen++;
+
+// Belag
+ctx.fillStyle="rgba(0,0,255,0.3)";
+ctx.fillRect(x,yPos,feld*scale,0.15*scale);
+belaege++;
+
+gelaender+=2;
+bordbretter++;
+spindeln+=2;
+if(i%5===0)diagonalen++;
+}
+
+stirn+=2;
+
+// 4 Ecken Variante B pro Lage
+for(let e=0;e<4;e++){
+stahlbohlen+=2;
+rohre+=2;
+kreuzkupplungen+=4;
+drehkupplungen+=2;
+
+// automatische Konsolenwahl
+let diff=abNeu-abFertig;
+if(diff>0){
+if(diff<=0.20)kon20+=3;
+else if(diff<=0.30)kon30+=3;
+else kon70+=3;
+}
+}
+
+}
+
+// Gewicht
+let gewicht=
+(rahmen*18)+(belaege*19)+(gelaender*7)+(bordbretter*5)+
+(diagonalen*12)+(spindeln*4)+(stirn*8)+
+(stahlbohlen*14)+(rohre*9)+
+(kreuzkupplungen*1.3)+(drehkupplungen*1.5)+
+(kon20*5)+(kon30*6)+(kon70*9);
+
+document.getElementById("material").innerHTML=
+"<h3>Materialliste</h3>"+
+"Rahmen: "+rahmen+"<br>"+
+"Stahlbeläge: "+belaege+"<br>"+
+"Geländer: "+gelaender+"<br>"+
+"Bordbretter: "+bordbretter+"<br>"+
+"Diagonalen: "+diagonalen+"<br>"+
+"Spindeln: "+spindeln+"<br>"+
+"Doppelstirngeländer: "+stirn+"<br><br>"+
+"<h4>Ecke Variante B</h4>"+
+"Stahlbohlen: "+stahlbohlen+"<br>"+
+"Rohre: "+rohre+"<br>"+
+"Kreuzkupplungen: "+kreuzkupplungen+"<br>"+
+"Drehkupplungen: "+drehkupplungen+"<br><br>"+
+"<h4>Konsolen automatisch</h4>"+
+"20cm: "+kon20+"<br>"+
+"30cm: "+kon30+"<br>"+
+"70cm: "+kon70+"<br><br>"+
+"<b>Gesamtgewicht: "+gewicht.toFixed(1)+" kg</b>";
+}
+
+function downloadBild(){
+let link=document.createElement('a');
+link.download='KevKalk_Plan.png';
+link.href=canvas.toDataURL();
+link.click();
+}
+
+</script>
+
+</body>
+</html>
